@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>飞进台江 · 3D 家乡地形漫游</title>
+    <script type="module" crossorigin src="/assets/index-CnEumDk0.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-three-Ce5ZA4Nf.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-three-addons-o3JMsHRy.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-JxM-jYUd.css">
+  </head>
+  <body>
+    <canvas id="scene-canvas"></canvas>
+
+    <!-- 启动加载遮罩 -->
+    <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+      <div class="loading-card">
+        <div class="loading-badge">GUIZHOU · QIANDONGNAN</div>
+        <h1>飞进台江</h1>
+        <div class="loading-meta-row">
+          <p id="loading-text">正在初始化 3D 渲染引擎…</p>
+          <span id="loading-pct" class="loading-pct">0%</span>
+        </div>
+        <div class="loading-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loading-progressbar">
+          <div id="loading-fill" class="loading-fill"></div>
+        </div>
+        <div id="loading-steps" class="loading-steps">
+          <span class="loading-step active" data-step="0">地形高程</span>
+          <span class="loading-step" data-step="1">卫星影像</span>
+          <span class="loading-step" data-step="2">山林楼群</span>
+          <span class="loading-step" data-step="3">五大地标</span>
+          <span class="loading-step" data-step="4">碰撞触控</span>
+        </div>
+        <div id="loading-sub" class="loading-sub">加载完成后将自动进入台江 3D 漫游</div>
+      </div>
+    </div>
+
+    <!-- 左上角标题、实时 FPS 与状态 -->
+    <header class="hud-brand">
+      <div class="brand-title">
+        飞进台江 <span class="brand-sub">3D</span>
+        <span id="fps-badge" class="fps-badge" title="实时渲染帧率与当前画质档位"><b>--</b> FPS · 均衡</span>
+      </div>
+      <div class="brand-meta" id="brand-meta">26.67°N · 108.31°E · 5大地标精模 · 靠近自动打卡</div>
+      <div class="hud-quick-actions" aria-label="快捷工具">
+        <button id="btn-audio-toggle" class="quick-pill" type="button" title="环境音效（风声/河水/鸟鸣），点击静音或开启，快捷键 M">
+          <span class="qp-ico">🔊</span><span class="qp-txt">环境音</span>
+        </button>
+        <button id="btn-fog-toggle" class="quick-pill fog active" type="button" title="天气雾效开关（清晨薄雾 / 雨后雾气），快捷键 G">
+          <span class="qp-ico">🌫️</span><span class="qp-txt">清晨薄雾</span>
+        </button>
+        <button id="btn-festival-toggle" class="quick-pill festival" type="button" title="节日氛围开关（默认关）：开启后姊妹广场与风雨桥挂苗族银饰彩带、红灯笼与节日地面纹样">
+          <span class="qp-ico">🏮</span><span class="qp-txt">节日氛围</span>
+        </button>
+        <button id="btn-share-open" class="quick-pill share" type="button" title="一键复制当前视角/地标分享链接，或导出带地名水印的 PNG 照片">
+          <span class="qp-ico">🔗</span><span class="qp-txt">分享</span>
+        </button>
+        <button id="btn-photo-mode" class="quick-pill photo" type="button" title="一键隐藏界面并截图保存（可加地名水印），快捷键 P">
+          <span class="qp-ico">📸</span><span class="qp-txt">拍照模式</span>
+        </button>
+        <button id="btn-help-records" class="quick-pill help" type="button" title="查看全键位/触控操作说明与本地探索纪录，快捷键 ?">
+          <span class="qp-ico">❓</span><span class="qp-txt">帮助/纪录</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 顶部居中：五大地标打卡进度条 -->
+    <section id="checkin-hud" class="checkin-hud" aria-label="五大地标打卡进度">
+      <div class="checkin-top-row">
+        <span class="checkin-label">📍 地标打卡</span>
+        <span id="checkin-count" class="checkin-count">0/5</span>
+        <div id="checkin-dots" class="checkin-dots"></div>
+        <span id="checkin-save-badge" class="checkin-save-badge" title="打卡进度与画质/氛围设置已自动保存到本地浏览器">💾 已存档</span>
+        <button id="btn-checkin-card" class="checkin-card-mini hidden" type="button" title="查看并下载五地标集齐成就纪念卡">🏆 纪念卡</button>
+        <button id="btn-checkin-hud-replay" class="checkin-replay-mini" type="button" title="重置本地存档（需确认）">重置存档</button>
+      </div>
+      <div class="checkin-bar-track">
+        <div id="checkin-progress-fill" class="checkin-progress-fill"></div>
+      </div>
+    </section>
+
+    <!-- 打卡成功 & 自动画质调节轻提示 -->
+    <div id="checkin-toast" class="checkin-toast hidden" role="status" aria-live="polite"></div>
+    <div id="auto-quality-toast" class="auto-quality-toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- 左下角：视角书签 & 3分钟导览入口 -->
+    <nav class="hud-bookmarks" aria-label="视角书签">
+      <button class="bm-btn active" data-bm="overview" title="快捷键 1"><span>1</span>全景山城</button>
+      <button class="bm-btn" data-bm="minzhong" title="快捷键 2"><span>2</span>民中</button>
+      <button class="bm-btn" data-bm="fuxin" title="快捷键 3"><span>3</span>福鑫家园</button>
+      <button class="bm-btn" data-bm="forestry" title="快捷键 4"><span>4</span>林业局</button>
+      <button class="bm-btn tour-cta" data-bm="tour" title="快捷键 5：开启3分钟自动导览"><span>5</span>🎬 3分钟导览</button>
+      <button class="bm-btn" data-bm="bridge" title="快捷键 6"><span>6</span>风雨桥</button>
+      <button class="bm-btn" data-bm="zimei" title="快捷键 7"><span>7</span>姊妹广场</button>
+    </nav>
+
+    <!-- 右上角：可折叠控制面板 + 小地图 -->
+    <aside class="hud-right">
+      <div class="minimap-wrap" title="点击小地图任意位置直接飞过去">
+        <canvas id="minimap" width="176" height="176"></canvas>
+        <div class="minimap-north">N</div>
+        <div id="minimap-target-hint" class="minimap-target-hint">↗ 寻找未打卡地标</div>
+        <div class="minimap-hint">点击瞬移</div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-header">
+          <span>漫游控制台</span>
+          <button id="toggle-panel" class="icon-btn" title="折叠/展开面板">−</button>
+        </div>
+
+        <div id="panel-body" class="panel-body">
+          <button id="btn-panel-tour" class="action-btn tour-trigger" type="button">
+            🎬 开启 3 分钟家乡导览路线
+          </button>
+
+          <div class="ctrl-group">
+            <div class="slider-row">
+              <label>画质档位</label>
+              <div class="quality-meta-right">
+                <button id="btn-auto-quality" class="auto-q-pill active" type="button" title="帧率持续偏低自动降一档，持续偏高自动升一档；手动选档后不再自动修改">自动调节</button>
+                <span id="quality-fps-inline">-- FPS</span>
+              </div>
+            </div>
+            <div class="seg seg-3" id="quality-seg">
+              <button class="seg-btn" data-quality="low" title="1024阴影 · 关闭云影 · 精简树木岩群">流畅</button>
+              <button class="seg-btn active" data-quality="medium" title="2048阴影 · 开启云影 · 均衡树木岩群">均衡</button>
+              <button class="seg-btn" data-quality="high" title="4096阴影 · MSAA辉光 · 满配树木岩群">精美</button>
+            </div>
+            <div id="quality-hint" class="quality-hint">自动画质 · 阴影 2048 · 云影开 · 均衡林岩</div>
+          </div>
+
+          <div class="ctrl-group">
+            <label>移动模式</label>
+            <div class="seg" id="mode-seg">
+              <button class="seg-btn active" data-mode="drone">无人机飞行</button>
+              <button class="seg-btn" data-mode="walk">地面步行</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <label>地表样式</label>
+            <div class="seg" id="style-seg">
+              <button class="seg-btn active" data-style="satellite">卫星实景</button>
+              <button class="seg-btn" data-style="topo">青山等高</button>
+              <button class="seg-btn" data-style="clay">白模沙盘</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <div class="slider-row">
+              <label>季节氛围</label>
+              <span id="season-val" class="season-val">夏季 · 葱郁</span>
+            </div>
+            <div class="seg seg-4" id="season-seg">
+              <button class="seg-btn" data-season="spring" type="button" title="春季：嫩绿山林与零星花簇">🌸 春</button>
+              <button class="seg-btn active" data-season="summer" type="button" title="夏季（默认）：黔东南葱郁青山">🌿 夏</button>
+              <button class="seg-btn" data-season="autumn" type="button" title="秋季：层林尽染、金黄枫红">🍁 秋</button>
+              <button class="seg-btn" data-season="winter" type="button" title="冬季：轻量雪地与青瓦屋顶积雪（无粒子不拖帧）">❄️ 冬</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <label>时间与氛围</label>
+            <div class="seg seg-4" id="weather-seg">
+              <button class="seg-btn active" data-weather="morning">晨雾</button>
+              <button class="seg-btn" data-weather="noon">晴空</button>
+              <button class="seg-btn" data-weather="sunset">晚霞</button>
+              <button class="seg-btn" data-weather="night">蓝夜</button>
+            </div>
+            <div class="daynight-wrap">
+              <div class="slider-row" style="margin-top:7px;">
+                <label for="time-slider">昼夜时刻</label>
+                <div class="quality-meta-right">
+                  <button id="btn-daynight-cycle" class="auto-q-pill" type="button" title="开启后 0–24 时昼夜自动平滑循环">⟳ 自动循环</button>
+                  <span id="time-val" class="time-val">07:30</span>
+                </div>
+              </div>
+              <input id="time-slider" type="range" min="0" max="24" step="0.1" value="7.5" />
+              <div class="time-ticks">
+                <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <div class="slider-row">
+              <label for="exag-slider">地形起伏倍率</label>
+              <span id="exag-val">1.0×</span>
+            </div>
+            <input id="exag-slider" type="range" min="1.0" max="2.5" step="0.1" value="1.0" />
+          </div>
+
+          <div class="ctrl-group">
+            <div class="slider-row">
+              <label for="fog-slider">天气雾效（不拖帧）</label>
+              <div class="quality-meta-right">
+                <button id="btn-fog-switch" class="auto-q-pill active" type="button" title="开关山谷天气雾效（快捷键 G）">🌫️ 开启</button>
+                <span id="fog-val">55%</span>
+              </div>
+            </div>
+            <div class="seg" id="fog-style-seg" style="margin-bottom:6px;">
+              <button class="seg-btn active" data-fog-style="morning_mist" type="button" title="暖金轻纱般的清晨山谷薄雾">清晨薄雾</button>
+              <button class="seg-btn" data-fog-style="after_rain" type="button" title="雨后初霁、山腰与河谷缭绕的清冷雾气">雨后雾气</button>
+            </div>
+            <input id="fog-slider" type="range" min="0" max="100" step="5" value="55" />
+          </div>
+
+          <div class="ctrl-group">
+            <div class="slider-row">
+              <label>节日氛围（姊妹广场·风雨桥）</label>
+              <button id="btn-festival-switch" class="auto-q-pill" type="button" title="开启苗族银饰纹样彩带、红灯笼与广场节日图案（低配自动精简）">🏮 已关</button>
+            </div>
+            <div id="festival-hint" class="quality-hint">默认关闭 · 开启后点亮姊妹节彩带、红灯笼与广场纹样</div>
+          </div>
+
+          <div class="ctrl-group">
+            <label>叠加图层（真实 OSM + 立体化）</label>
+            <div class="checks">
+              <label class="chk"><input type="checkbox" id="chk-roads" checked /> 道路网</label>
+              <label class="chk"><input type="checkbox" id="chk-river" checked /> 河流水系</label>
+              <label class="chk"><input type="checkbox" id="chk-trees" checked /> 满山森林</label>
+              <label class="chk" title="根据卫星色块近似生成，精准楼房后续在 Blender 替换"><input type="checkbox" id="chk-town" checked /> 近似楼群</label>
+              <label class="chk"><input type="checkbox" id="chk-corridor" checked /> 连线走廊</label>
+              <label class="chk"><input type="checkbox" id="chk-labels" checked /> 地名浮标</label>
+              <label class="chk"><input type="checkbox" id="chk-markers" checked /> 自定义标记</label>
+            </div>
+            <div class="ctrl-note">民中/福鑫/林业局/风雨桥/姊妹广场为精细模型（点击名牌看介绍），其余保持近似体块</div>
+          </div>
+
+          <div class="ctrl-group">
+            <div class="slider-row">
+              <label for="audio-vol-slider">环境音效（风声/河水/鸟鸣）</label>
+              <div class="quality-meta-right">
+                <button id="btn-panel-mute" class="auto-q-pill active" type="button" title="点击静音或恢复环境音（快捷键 M）">🔊 开启</button>
+                <span id="audio-vol-val">24%</span>
+              </div>
+            </div>
+            <input id="audio-vol-slider" type="range" min="0" max="100" step="2" value="24" />
+            <div id="audio-layer-hint" class="quality-hint">默认轻柔音量 · 随海拔与河岸距离自然过渡</div>
+          </div>
+
+          <div class="ctrl-group marker-tools">
+            <button id="btn-panel-share" class="action-btn share-trigger" type="button">🔗 分享当前视角 / 导出水印 PNG</button>
+            <button id="btn-panel-photo" class="action-btn photo-trigger" type="button" style="margin-top:6px;">📸 拍照模式（隐藏界面 + 地名水印截图）</button>
+            <button id="btn-toggle-touch-hud" class="action-btn" type="button" style="margin-top:6px;">📱 开启虚拟摇杆 / 触控模式</button>
+            <button id="btn-open-ref" class="action-btn ref-trigger" style="margin-top:6px;">📷 查看台江真实参考照片 (4张)</button>
+            <button id="btn-mark-mode" class="action-btn" style="margin-top:6px;">＋ 标记地标（供 Blender 用）</button>
+            <div class="marker-sub">
+              <span id="marker-count">已标 0 处</span>
+              <button id="btn-export-markers" class="link-btn">导出 JSON</button>
+              <button id="btn-clear-markers" class="link-btn">清空</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右下角：实时航拍遥测 -->
+    <footer class="hud-telemetry">
+      <div><span class="tel-label">帧率</span><span id="tel-fps">-- FPS</span></div>
+      <div><span class="tel-label">坐标</span><span id="tel-coords">26.6727°N, 108.3110°E</span></div>
+      <div><span class="tel-label">海拔</span><span id="tel-elev">-- m</span></div>
+      <div><span class="tel-label">离地</span><span id="tel-agl">-- m</span></div>
+      <div><span class="tel-label">朝向</span><span id="tel-hdg">北 0°</span></div>
+    </footer>
+
+    <!-- 底部居中：极简操作提示 -->
+    <div id="controls-tip" class="controls-tip">
+      点击<b>地标名称牌</b>看介绍 · <b>WASD</b> 飞行 · <b>F</b> 步行 · <b>G</b> 雾效 · <b>P</b> 拍照 · <b>5</b> 3分钟导览 · <b>?</b> 帮助与纪录
+    </div>
+
+    <!-- 动态普通地名浮标容器 -->
+    <div id="labels-layer" class="labels-layer"></div>
+
+    <!-- 5大精细地标可点击名称牌容器 -->
+    <div id="landmark-plates-layer" class="landmark-plates-layer"></div>
+
+    <!-- 地标点击详情介绍卡片 -->
+    <aside id="landmark-card" class="landmark-card hidden" aria-label="台江地标介绍">
+      <div class="lm-card-top">
+        <span id="lm-card-badge" class="lm-badge">核心地标</span>
+        <button id="btn-lm-close" class="icon-btn" type="button" title="关闭介绍">×</button>
+      </div>
+      <h2 id="lm-card-title" class="lm-title">台江县民族中学</h2>
+      <div id="lm-card-coords" class="lm-coords">26.6750°N, 108.3010°E</div>
+      <div id="lm-card-img-wrap" class="lm-img-wrap hidden">
+        <img id="lm-card-img" src="" alt="" loading="lazy" />
+      </div>
+      <p id="lm-card-desc" class="lm-desc"></p>
+      <div id="lm-card-tags" class="lm-tags"></div>
+      <div class="lm-actions">
+        <button id="btn-lm-fly" class="lm-btn primary" type="button">🎯 飞近观赏</button>
+        <button id="btn-lm-share" class="lm-btn" type="button" title="复制该地标分享链接或导出水印照片">🔗 分享</button>
+        <button id="btn-lm-next" class="lm-btn" type="button">下一处 →</button>
+      </div>
+    </aside>
+
+    <!-- 3分钟自动导览解说字幕条与双轨进度条 -->
+    <section id="tour-hud" class="tour-hud hidden" aria-label="3分钟家乡导览">
+      <div class="tour-top">
+        <div class="tour-title-group">
+          <span id="tour-step-badge" class="tour-step-badge">导览第 1 / 5 站</span>
+          <strong id="tour-stop-title" class="tour-stop-title">全景山城</strong>
+          <span id="tour-subtitle-tag" class="tour-subtitle-tag">苗岭山城全景</span>
+          <span id="tour-paused-pill" class="tour-paused-pill hidden">已暂停</span>
+        </div>
+        <div class="tour-btns">
+          <button id="btn-tour-pause" class="tour-ctrl-btn primary" type="button" title="暂停或继续导览（快捷键 空格）">⏸ 暂停</button>
+          <button id="btn-tour-skip" class="tour-ctrl-btn" type="button" title="跳过当前站点，前往下一站（快捷键 →）">⏭ 跳过本站</button>
+          <button id="btn-tour-exit" class="tour-ctrl-btn exit" type="button" title="退出3分钟导览">✕ 退出</button>
+        </div>
+      </div>
+      <div id="tour-subtitle-bar" class="tour-subtitle-bar" aria-live="polite">
+        <span class="tour-sub-ico" aria-hidden="true">🎙️</span>
+        <p id="tour-caption" class="tour-caption"></p>
+      </div>
+      <div id="tour-dots" class="tour-dots"></div>
+      <div class="tour-bar-row">
+        <div id="tour-progress-track" class="tour-progress-track" title="点击进度条可快速跳转至对应导览站点">
+          <div id="tour-progress-fill" class="tour-progress-fill"></div>
+        </div>
+        <span id="tour-stop-pct" class="tour-stop-pct">本站 0%</span>
+        <span id="tour-time" class="tour-time">00:00 / 03:00</span>
+      </div>
+    </section>
+
+    <!-- 标记弹窗 -->
+    <div id="marker-toast" class="marker-toast hidden">
+      正在标记模式：点击地形任意位置放置地标（按 ESC 退出）
+    </div>
+
+    <!-- 步行防穿楼贴墙提示 -->
+    <div id="walk-collision-hint" class="walk-collision-hint hidden" aria-live="polite">
+      🧱 贴墙滑行中
+    </div>
+
+    <!-- 手机/触屏虚拟摇杆与大按钮操控层 -->
+    <div id="touch-hud" class="touch-hud hidden" aria-label="手机触控操作">
+      <div class="touch-joy-wrap">
+        <div id="touch-joystick" class="touch-joystick" aria-label="虚拟移动摇杆">
+          <span class="joy-dir joy-n">▲</span>
+          <span class="joy-dir joy-s">▼</span>
+          <span class="joy-dir joy-w">◀</span>
+          <span class="joy-dir joy-e">▶</span>
+          <div id="touch-joystick-knob" class="touch-joystick-knob"></div>
+        </div>
+        <div class="touch-joy-hint">拖动移动 · 单指滑屏环视 · 双指缩放</div>
+      </div>
+
+      <div id="touch-actions" class="touch-actions">
+        <button id="touch-btn-up" class="touch-action-btn" type="button" aria-label="升高视角">
+          <span class="touch-btn-ico">⬆</span>
+          <span class="touch-btn-lbl">升高</span>
+        </button>
+        <button id="touch-btn-down" class="touch-action-btn" type="button" aria-label="降低视角">
+          <span class="touch-btn-ico">⬇</span>
+          <span class="touch-btn-lbl">下降</span>
+        </button>
+        <button id="touch-btn-mode" class="touch-action-btn primary" type="button" aria-label="切换步行或飞行模式">
+          <span class="touch-btn-ico">🚁</span>
+          <span class="touch-btn-lbl">切步行</span>
+        </button>
+        <button id="touch-btn-panel" class="touch-action-btn" type="button" aria-label="展开或收起控制台">
+          <span class="touch-btn-ico">⚙</span>
+          <span class="touch-btn-lbl">菜单</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 台江真实照片参考对照抽屉 -->
+    <section id="ref-modal" class="ref-modal hidden" aria-label="台江实景参考照片">
+      <div class="ref-header">
+        <span>台江县实景照片考据（已照此还原建筑特征）</span>
+        <button id="btn-close-ref" class="icon-btn">×</button>
+      </div>
+      <div class="ref-grid">
+        <div class="ref-item">
+          <img src="/ref/minzhong_qianjiang.jpg" alt="台江民中钱江综合馆" loading="lazy" />
+          <div class="ref-caption">
+            <b>民中·钱江综合馆</b><span>白壁柱+深灰窗带+双柱门廊</span>
+            <button class="link-btn" data-fly="minzhong">飞去对比 →</button>
+          </div>
+        </div>
+        <div class="ref-item">
+          <img src="/ref/minzhong_gate.jpg" alt="台江民中入口雕塑与教学楼" loading="lazy" />
+          <div class="ref-caption">
+            <b>民中·山鹰牛角雕塑 & 教学楼</b><span>花岗岩牛角托日+屋顶青瓦亭</span>
+            <button class="link-btn" data-fly="minzhong">飞去对比 →</button>
+          </div>
+        </div>
+        <div class="ref-item">
+          <img src="/ref/night_taijiang.jpg" alt="璀璨台江县城夜景" loading="lazy" />
+          <div class="ref-caption">
+            <b>璀璨台江·沿河金带与青瓦民居</b><span>悬山坡瓦顶+金橙河堤夜景灯</span>
+            <button class="link-btn" data-fly="bridge" data-night="1">切夜景对比 →</button>
+          </div>
+        </div>
+        <div class="ref-item">
+          <img src="/ref/zimei_totem.jpg" alt="苗疆姊妹广场牛角铜鼓" loading="lazy" />
+          <div class="ref-caption">
+            <b>苗疆姊妹广场·牛角托铜鼓</b><span>冲天银牛角+12芒太阳纹铜鼓</span>
+            <button class="link-btn" data-fly="zimei">飞去对比 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 全部地标打卡完成成就纪念卡弹窗与彩带层 -->
+    <canvas id="checkin-confetti" class="checkin-confetti"></canvas>
+    <section id="checkin-complete-modal" class="checkin-complete-modal hidden" role="dialog" aria-modal="true" aria-label="五地标全打卡成就纪念卡">
+      <div class="checkin-complete-card achievement-card">
+        <div class="ach-top-ribbon">
+          <span class="ach-ribbon-tag">GUIZHOU · TAIJIANG · 5/5 COLLECTED</span>
+          <span id="checkin-complete-date" class="ach-ribbon-date">2026.12.22</span>
+        </div>
+        <div class="ach-emblem-wrap">
+          <div class="ach-emblem-ring">
+            <div class="ach-emblem-inner">
+              <span class="ach-emblem-ico">🏆</span>
+              <span class="ach-emblem-rank">5/5 集齐徽章</span>
+            </div>
+          </div>
+          <div class="ach-seal-stamp" aria-hidden="true"><span>台</span><span>江</span></div>
+        </div>
+        <div class="complete-kicker">TAIJIANG · ALL 5 LANDMARKS UNLOCKED</div>
+        <h2>「飞进台江」全地标成就纪念卡</h2>
+        <p id="checkin-complete-time" class="complete-sub">全部 5 处台江核心地标已点亮</p>
+        <div id="checkin-complete-badges" class="complete-landmark-list"></div>
+        <div class="ach-card-foot">飞进台江 · 3D 实景漫游 · 天下苗族第一县荣誉留念</div>
+        <div class="complete-actions">
+          <button id="btn-checkin-download-png" class="complete-btn primary download" type="button">🎖️ 下载成就纪念卡 PNG</button>
+          <button id="btn-checkin-replay" class="complete-btn" type="button">🔄 重玩</button>
+          <button id="btn-checkin-continue" class="complete-btn" type="button">继续漫游</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 重置本地存档确认弹窗 -->
+    <section id="checkin-reset-modal" class="checkin-reset-modal hidden" role="dialog" aria-modal="true" aria-label="确认重置本地存档">
+      <div class="checkin-reset-card">
+        <div class="reset-icon">💾</div>
+        <h3>确认重置本地存档？</h3>
+        <p id="checkin-reset-desc" class="reset-desc">将清空已保存的五大地标打卡进度，重新开启台江探索。</p>
+        <label class="reset-opt-chk">
+          <input type="checkbox" id="chk-reset-settings" />
+          <span>同时恢复默认画质与氛围设置</span>
+        </label>
+        <div class="reset-actions">
+          <button id="btn-reset-cancel" class="complete-btn" type="button">取消</button>
+          <button id="btn-reset-confirm" class="complete-btn danger" type="button">确认重置存档</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 拍照模式：快门闪光、水印预览、极简底部浮条与保存提示 -->
+    <div id="photo-shutter-flash" class="photo-shutter-flash" aria-hidden="true"></div>
+    <div id="photo-toast" class="photo-toast hidden" role="status" aria-live="polite"></div>
+    <div id="photo-watermark-preview" class="photo-watermark-preview hidden" aria-hidden="true">
+      <div class="wm-seal"><span>台</span><span>江</span></div>
+      <div class="wm-text">
+        <div id="photo-wm-title" class="wm-title">贵州·台江 · 台江山城全景</div>
+        <div id="photo-wm-sub" class="wm-sub">晨雾苗岭 · 26.67°N 108.31°E · 海拔 630m</div>
+      </div>
+    </div>
+    <div id="photo-mode-bar" class="photo-mode-bar hidden" role="toolbar" aria-label="拍照模式工具栏">
+      <button id="btn-photo-shutter" class="photo-shutter-btn" type="button" title="快捷键 空格">
+        📸 拍摄保存
+      </button>
+      <label class="photo-wm-toggle" title="截图左下角自动加盖贵州台江与最近地标水印">
+        <input type="checkbox" id="chk-photo-watermark" checked />
+        <span>地名水印</span>
+      </label>
+      <button id="btn-photo-exit" class="photo-exit-btn" type="button" title="快捷键 ESC 或 P">
+        ✕ 退出
+      </button>
+    </div>
+
+    <!-- 首次进入新手引导（3步简短引导，可跳过，只出现一次） -->
+    <section id="onboarding-modal" class="onboarding-modal hidden" role="dialog" aria-modal="false" aria-label="飞进台江新手引导">
+      <div class="onboarding-card">
+        <div class="onb-top-row">
+          <span id="onb-badge" class="onb-badge">1 / 3 · 自由飞行与步行</span>
+          <button id="btn-onb-skip" class="onb-skip-btn" type="button" title="跳过引导（不再弹出）">跳过引导 ✕</button>
+        </div>
+        <div class="onb-body">
+          <div id="onb-icon" class="onb-icon" aria-hidden="true">🚁</div>
+          <div class="onb-copy">
+            <h3 id="onb-title" class="onb-title">怎么飞 &amp; 怎么走</h3>
+            <p id="onb-desc" class="onb-desc"></p>
+            <div id="onb-keys" class="onb-keys"></div>
+          </div>
+        </div>
+        <div class="onb-footer">
+          <div id="onb-dots" class="onb-dots"></div>
+          <div class="onb-actions">
+            <button id="btn-onb-prev" class="onb-btn" type="button">← 上一步</button>
+            <button id="btn-onb-next" class="onb-btn primary" type="button">下一步 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 分享视角 & 水印照片导出弹窗（纯前端，无后端） -->
+    <section id="share-modal" class="share-modal hidden" role="dialog" aria-modal="true" aria-label="分享视角与导出照片">
+      <div class="share-card">
+        <div class="share-header">
+          <div>
+            <div class="share-kicker">TAIJIANG 3D · SHARE &amp; EXPORT</div>
+            <h3 id="share-place-name">贵州·台江 · 台江山城全景</h3>
+            <div id="share-place-meta" class="share-place-meta">打开链接即可自动飞抵当前视角</div>
+          </div>
+          <button id="btn-share-close" class="icon-btn" type="button" title="关闭分享弹窗">×</button>
+        </div>
+        <div class="share-preview-wrap">
+          <img id="share-preview-img" class="share-preview-img" alt="当前视角带地名水印预览" />
+        </div>
+        <div class="share-url-row">
+          <input id="share-url-input" class="share-url-input" type="text" readonly aria-label="当前视角分享链接" />
+        </div>
+        <div class="share-opts-row">
+          <label class="share-wm-chk">
+            <input type="checkbox" id="chk-share-watermark" checked />
+            <span>导出照片保留「贵州·台江」地名水印</span>
+          </label>
+        </div>
+        <div class="share-actions">
+          <button id="btn-share-copy" class="share-btn primary" type="button">🔗 一键复制分享链接</button>
+          <button id="btn-share-export-png" class="share-btn export" type="button">📸 下载水印 PNG</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 帮助指南与本地探索纪录面板（按钮或 ? 键打开） -->
+    <section id="help-records-modal" class="help-records-modal hidden" role="dialog" aria-modal="true" aria-label="帮助指南与本地纪录">
+      <div class="help-records-card">
+        <div class="help-header">
+          <div>
+            <div class="help-kicker">TAIJIANG 3D · HELP &amp; LOCAL RECORDS</div>
+            <h3>帮助指南与本地探索纪录</h3>
+          </div>
+          <button id="btn-help-close" class="icon-btn" type="button" title="关闭（快捷键 ESC 或 ?）">×</button>
+        </div>
+
+        <div class="help-section">
+          <div class="help-sec-title">🏆 本地探索纪录</div>
+          <div class="records-grid">
+            <div class="record-tile">
+              <div class="record-ico">🎬</div>
+              <div class="record-label">导览完成次数</div>
+              <div id="rec-tour-count" class="record-val">0 次</div>
+            </div>
+            <div class="record-tile">
+              <div class="record-ico">📍</div>
+              <div class="record-label">五地标集齐次数</div>
+              <div id="rec-complete-count" class="record-val">0 次</div>
+            </div>
+            <div class="record-tile highlight">
+              <div class="record-ico">⏱️</div>
+              <div class="record-label">最快集齐用时</div>
+              <div id="rec-fastest-time" class="record-val">—</div>
+            </div>
+          </div>
+          <div id="help-records-foot" class="help-records-foot">完成 3 分钟导览或集齐五大地标后，纪录将自动更新并保存在本机浏览器</div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-sec-title">⌨️ 键盘与鼠标操作</div>
+          <div class="help-keys-grid">
+            <div class="hk-row"><kbd>W A S D</kbd><span>前后左右飞行 / 步行移动</span></div>
+            <div class="hk-row"><kbd>鼠标拖拽</kbd><span>自由旋转环视台江全景</span></div>
+            <div class="hk-row"><kbd>Q / E</kbd><span>无人机升高 / 降低高度</span></div>
+            <div class="hk-row"><kbd>Shift</kbd><span>按住加速飞行或奔跑</span></div>
+            <div class="hk-row"><kbd>鼠标滚轮</kbd><span>推进 / 拉远视角距离</span></div>
+            <div class="hk-row"><kbd>F</kbd><span>切换无人机飞行 / 地面步行</span></div>
+            <div class="hk-row"><kbd>1 – 7</kbd><span>瞬飞视角书签（5 为 3 分钟导览）</span></div>
+            <div class="hk-row"><kbd>空格 / →</kbd><span>导览暂停继续 / 跳过当前站</span></div>
+            <div class="hk-row"><kbd>G</kbd><span>开关山谷天气雾效</span></div>
+            <div class="hk-row"><kbd>M</kbd><span>静音 / 恢复环境音效</span></div>
+            <div class="hk-row"><kbd>P</kbd><span>拍照模式（空格快门保存 PNG）</span></div>
+            <div class="hk-row"><kbd>? / ESC</kbd><span>开关本面板 / 关闭弹窗或退出模式</span></div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-sec-title">📱 手机 / 触屏操作</div>
+          <div class="help-touch-grid">
+            <div class="ht-item"><b>左下虚拟摇杆</b><span>拖动控制前后左右移动</span></div>
+            <div class="ht-item"><b>单指滑屏</b><span>任意方向自由环视风景</span></div>
+            <div class="ht-item"><b>双指缩放 &amp; 右下按钮</b><span>捏合缩放 · 升降 · 切步行与菜单</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </body>
+</html>

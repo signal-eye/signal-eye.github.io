@@ -1,0 +1,64 @@
+{
+  "place": "台江县城",
+  "corridorName": "民中 ↔ 福鑫家园 ↔ 林业局",
+  "referenceBounds": {
+    "west": 108.28125,
+    "east": 108.34716796875,
+    "north": 26.706359857633526,
+    "south": 26.647458702659367
+  },
+  "baseElevM": 603.82,
+  "markers": [
+    {
+      "id": 1,
+      "name": "台江县民族中学（民中）",
+      "shortName": "民中",
+      "verified": true,
+      "lat": 26.67496,
+      "lon": 108.301042,
+      "elevM": 624,
+      "x": -1309.7,
+      "z": 216,
+      "rect": {
+        "xMin": -1385,
+        "xMax": -1165,
+        "zMin": 95,
+        "zMax": 345
+      }
+    },
+    {
+      "id": 2,
+      "name": "福鑫家园",
+      "shortName": "福鑫家园",
+      "verified": true,
+      "lat": 26.675832,
+      "lon": 108.310639,
+      "elevM": 647,
+      "x": -355.1,
+      "z": 119.4,
+      "rect": {
+        "xMin": -425,
+        "xMax": -285,
+        "zMin": 15,
+        "zMax": 225
+      }
+    },
+    {
+      "id": 3,
+      "name": "台江县林业局",
+      "shortName": "林业局",
+      "verified": true,
+      "lat": 26.673497,
+      "lon": 108.314456,
+      "elevM": 639.5,
+      "x": 24.5,
+      "z": 378,
+      "rect": {
+        "xMin": -45,
+        "xMax": 95,
+        "zMin": 305,
+        "zMax": 450
+      }
+    }
+  ]
+}

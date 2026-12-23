@@ -1,0 +1,48 @@
+{
+  "name": "台江县城 (Taijiang County, Qiandongnan, Guizhou)",
+  "source": {
+    "dem": "AWS Terrain Tiles (Mapzen Terrarium)",
+    "satellite": "Esri World Imagery (reference & personal exploration)",
+    "osm": "OpenStreetMap (ODbL 1.0)"
+  },
+  "bounds": {
+    "west": 108.28125,
+    "east": 108.34716796875,
+    "north": 26.706359857633526,
+    "south": 26.647458702659367
+  },
+  "center": {
+    "lat": 26.676909280146447,
+    "lon": 108.314208984375
+  },
+  "seatCenter": {
+    "lat": 26.6727,
+    "lon": 108.311
+  },
+  "metersPerDegLat": 110796,
+  "metersPerDegLon": 99469.80588126497,
+  "worldWidthM": 6556.85,
+  "worldDepthM": 6526.01,
+  "dem": {
+    "zoom": 14,
+    "width": 768,
+    "height": 768,
+    "minElevM": 603.82,
+    "maxElevM": 1229.36,
+    "pixelSizeXM": 8.54,
+    "pixelSizeZM": 8.5
+  },
+  "satellite": {
+    "zoom": 16,
+    "width": 3072,
+    "height": 3072
+  },
+  "osmCounts": {
+    "highways": 103,
+    "waterways": 2,
+    "buildings": 2,
+    "landuses": 4,
+    "places": 8
+  },
+  "generatedAt": "2026-12-19T05:33:26.328Z"
+}
